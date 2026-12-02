@@ -118,3 +118,35 @@ export const unblockFile = (sha: string) => apiOk(`/api/admin/blocked-files/${sh
 /** Anyone: report a public book. */
 export const reportPublicBook = (id: string, reason: ReportReason, details?: string) =>
   apiOk(`/api/public/${id}/report`, { method: "POST", body: JSON.stringify(details ? { reason, details } : { reason }) });
+
+/** Admin → Activation (GET /api/admin/activation): where new accounts stop before their first book. */
+export type ActivationPlatform = "all" | "web" | "android";
+export type ActivationCohort = {
+  /** Monday (UTC) of the week the accounts signed up. */
+  week: string;
+  accounts: number;
+  /** Used the app again more than a day after signing up. */
+  returned: number;
+  sawEmpty: number;
+  openedPicker: number;
+  pickedFile: number;
+  uploadFailed: number;
+  /** Uploaded at least one book of their own (still in the library). */
+  uploaded: number;
+  /** No upload, but books added from share links or the Public Library. */
+  addedOnly: number;
+  openedBook: number;
+  read10Min: number;
+};
+export type ActivationReport = {
+  /** The first event kept; event steps of older cohorts are empty. */
+  trackingSince: string | null;
+  cohorts: ActivationCohort[];
+  /** Last 30 days, distinct accounts per step. */
+  platforms: { platform: string; sawEmpty: number; openedPicker: number; cancelledPicker: number; pickedFile: number; uploadFailed: number }[];
+  failures: { platform: string; reason: string; events: number; accounts: number }[];
+  /** Accounts of the last 30 days that tried to upload and have no book of their own. */
+  stuck: { id: string; name: string; email: string; createdAt: string; lastEvent: string; lastReason: string | null; lastAt: string; platform: string }[];
+};
+export const getActivation = (platform: ActivationPlatform = "all", weeks = 12) =>
+  apiJson<ActivationReport>(`/api/admin/activation?weeks=${weeks}&platform=${platform}`);

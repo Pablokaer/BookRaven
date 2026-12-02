@@ -43,6 +43,13 @@ export type UploadHooks = {
   quotaBytes: () => number | null | undefined;
   /** The server's size limit for one file (files of this size or bigger are refused), once known. */
   maxUploadBytes?: () => number | null | undefined;
+  /** Files were handed to the queue (picked, dropped or imported), for Admin → Activation. */
+  picked?: (count: number) => void;
+  /**
+   * A file was refused or failed, and why: `unsupported_type` and `too_large` before it is sent,
+   * otherwise the server's error (`unsupported_format`, `quota_exceeded`, `network`…). Not duplicates.
+   */
+  failed?: (reason: string, fileName: string) => void;
 };
 
 const UPLOAD_ERRORS: Record<string, string> = {
@@ -128,6 +135,7 @@ export function createUploadQueue({ uploader, hooks, progressInterval = PROGRESS
           }
           patch(key, { status: "duplicate", progress: 1, bookId: result.bookId, message });
         } else {
+          if (result.error !== "duplicate") hooks.failed?.(result.error, file.name);
           const quota = hooks.quotaBytes();
           const max = hooks.maxUploadBytes?.();
           patch(key, {
@@ -155,15 +163,27 @@ export function createUploadQueue({ uploader, hooks, progressInterval = PROGRESS
     },
     /** Queues files (into a collection when `folderId` is given); unsupported or too large ones are listed as failed at once. */
     add(files: FileList | (File | UploadEntry)[], folderId: string | null = null) {
-      const added: UploadItem[] = Array.from(files as ArrayLike<File | UploadEntry>).map((entry, i) => {
+      const entries = Array.from(files as ArrayLike<File | UploadEntry>);
+      if (entries.length) hooks.picked?.(entries.length);
+      // Files refused here are reported once per reason and extension, so a folder of many doesn't flood the server.
+      const refused = new Set<string>();
+      const refuse = (reason: string, name: string) => {
+        const k = `${reason}${name.toLowerCase().slice(name.lastIndexOf("."))}`;
+        if (refused.has(k)) return;
+        refused.add(k);
+        hooks.failed?.(reason, name);
+      };
+      const added: UploadItem[] = entries.map((entry, i) => {
         const { file, meta, tags } = entry instanceof File ? { file: entry, meta: undefined, tags: undefined } : entry;
         const key = `${file.name}-${file.size}-${Date.now()}-${i}`;
         const ext = file.name.toLowerCase().slice(file.name.lastIndexOf("."));
         if (!SUPPORTED_EXTENSIONS.includes(ext)) {
+          refuse("unsupported_type", file.name);
           return { key, name: file.name, size: file.size, status: "error", progress: 0, message: "Unsupported file type", folderId };
         }
         const max = hooks.maxUploadBytes?.();
         if (max && file.size >= max) {
+          refuse("too_large", file.name);
           return { key, name: file.name, size: file.size, status: "error", progress: 0, message: tooLarge(max), folderId };
         }
         jobs.push({ key, file, folderId, meta, tags });

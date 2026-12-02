@@ -2,6 +2,7 @@ import { config } from "../config.js";
 import { query } from "../db.js";
 import { TtlCache } from "./cache.js";
 import { log } from "./log.js";
+import { pruneUserEvents } from "./userEvents.js";
 
 /** How often an account's "last seen" moves while it keeps using the app. */
 const EVERY_MS = 5 * 60_000;
@@ -41,10 +42,14 @@ export async function pruneActivityHours() {
   return rowCount ?? 0;
 }
 
-/** Started with the server: prunes old hours of use now and once a day. */
+/** Started with the server: prunes old hours of use and onboarding events now and once a day. */
 export function scheduleActivityPrune() {
   if (config.isTest) return;
-  const run = () => pruneActivityHours().catch((err) => log.error({ err }, "pruning hours of use failed"));
+  const run = () =>
+    Promise.all([
+      pruneActivityHours().catch((err) => log.error({ err }, "pruning hours of use failed")),
+      pruneUserEvents().catch((err) => log.error({ err }, "pruning onboarding events failed")),
+    ]);
   void run();
   setInterval(run, 24 * 60 * 60 * 1000).unref();
 }
