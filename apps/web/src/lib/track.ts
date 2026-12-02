@@ -18,6 +18,19 @@ export function track(name: TrackEvent, props?: TrackProps) {
   }
 }
 
+/**
+ * A failure reason the server accepts (lowercase letters, digits and `_`, at most 40): the server's
+ * error codes as they are, anything else (`HTTP 413` from a proxy, `Too Many Requests`) folded.
+ */
+export function reasonOf(error: string) {
+  const folded = error
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return folded || "other";
+}
+
 /** A file's extension for `upload_failed` (lowercase, at most 10 characters; "" without one). */
 export function extensionOf(name: string) {
   const dot = name.lastIndexOf(".");

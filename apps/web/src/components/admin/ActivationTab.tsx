@@ -12,7 +12,7 @@ const STEPS: { key: keyof ActivationCohort; label: string; tracked?: boolean }[]
   { key: "returned", label: "Came back after day 1" },
   { key: "sawEmpty", label: "Saw the empty library", tracked: true },
   { key: "openedPicker", label: "Opened the file picker", tracked: true },
-  { key: "pickedFile", label: "Picked a file", tracked: true },
+  { key: "pickedFile", label: "Chose files (picker, drop, import)", tracked: true },
   { key: "uploadFailed", label: "An upload failed", tracked: true },
   { key: "uploaded", label: "Uploaded a book" },
   { key: "addedOnly", label: "Only added (links, Public Library)" },
@@ -36,7 +36,7 @@ export const FAILURE_REASONS: Record<string, string> = {
 const LAST_STEP: Record<string, string> = {
   upload_opened: "Opened the picker",
   upload_cancelled: "Closed the picker without a file",
-  upload_picked: "Picked a file",
+  upload_picked: "Chose files",
   upload_failed: "Upload failed",
 };
 
@@ -45,6 +45,9 @@ const PLATFORMS: { id: ActivationPlatform; label: string }[] = [
   { id: "web", label: "Web" },
   { id: "android", label: "Android app" },
 ];
+
+/** A cohort's week: its Monday in UTC (the browser's time zone would show the Sunday west of UTC). */
+const weekDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "–");
 
@@ -106,7 +109,7 @@ export function ActivationTab() {
                 {data.cohorts.map((c) => (
                   <tr key={c.week}>
                     <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium">
-                      {shortDate(c.week)}
+                      {weekDate(c.week)}
                     </th>
                     <td className="px-3 py-2 text-right tabular-nums">{c.accounts}</td>
                     {STEPS.map((s) => {
@@ -134,7 +137,7 @@ export function ActivationTab() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-line/70 text-left text-xs text-muted">
-                  {["Platform", "Saw the empty library", "Opened the picker", "Closed it without a file", "Picked a file", "An upload failed"].map((h, i) => (
+                  {["Platform", "Saw the empty library", "Opened the picker", "Closed it without a file", "Chose files", "An upload failed"].map((h, i) => (
                     <th key={h} scope="col" className={`px-3 py-2 font-normal ${i ? "text-right" : ""}`}>
                       {h}
                     </th>

@@ -146,16 +146,16 @@ describe("upload queue", () => {
     expect(q.queue.items().map((u) => u.name)).toEqual(["b.epub"]);
   });
 
-  it("reports what was picked and why files failed, but not duplicates", async () => {
+  it("reports what was picked and why files failed (refusals once per reason and extension), but not duplicates", async () => {
     const q = setup(null, 10);
     const picked: number[] = [];
     const failed: [string, string][] = [];
     q.hooks.picked = (n) => picked.push(n);
     q.hooks.failed = (reason, name) => failed.push([reason, name]);
-    q.queue.add([file("notes.docx"), new File(["x".repeat(20)], "big.pdf"), file("a.epub"), file("b.epub")]);
+    q.queue.add([file("notes.docx"), file("other.docx"), new File(["x".repeat(20)], "big.pdf"), file("a.epub"), file("b.epub")]);
     await q.finish({ ok: false, error: "network" });
     await q.finish({ ok: false, error: "duplicate", bookId: "b" });
-    expect(picked).toEqual([4]);
+    expect(picked).toEqual([5]);
     expect(failed).toEqual([
       ["unsupported_type", "notes.docx"],
       ["too_large", "big.pdf"],

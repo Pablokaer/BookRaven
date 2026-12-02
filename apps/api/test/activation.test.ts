@@ -26,6 +26,7 @@ describe("onboarding events and Admin → Activation", () => {
     const { rows } = await query<{ props: object }>(`SELECT props FROM user_event WHERE user_id = $1 AND name = 'upload_failed'`, [u.id]);
     expect(rows.map((r) => r.props)).toEqual([{ reason: "network" }]);
     expect((await api(u, "POST", "/api/track", { name: "upload_failed", platform: "web", props: { reason: "Bad Reason!" } })).statusCode).toBe(400);
+    expect((await api(u, "POST", "/api/track", { name: "upload_failed", platform: "web", props: { reason: "network", ext: "/pdf" } })).statusCode).toBe(400);
   });
 
   it("notes an empty library at most once a day", async () => {

@@ -11,7 +11,7 @@ import { forgetPublicBooks, getMe } from "./publicLibrary";
 import { onPositionChange } from "./progress";
 import { STORAGE_FULL } from "./rangeFile";
 import { matchesText } from "./search";
-import { extensionOf, track } from "./track";
+import { extensionOf, reasonOf, track } from "./track";
 import { createUploadQueue, isActiveUpload, type UploadEntry, type UploadItem } from "./uploadQueue";
 import { useLatest } from "./useLatest";
 
@@ -154,7 +154,7 @@ function connect(userId: { current: string }) {
       maxUploadBytes: () => maxUploadBytes,
       // Admin → Activation: where new readers stop before their first book.
       picked: (count) => track("upload_picked", { count }),
-      failed: (reason, name) => track("upload_failed", { reason, ext: extensionOf(name) }),
+      failed: (reason, name) => track("upload_failed", { reason: reasonOf(reason), ext: extensionOf(name) }),
     },
   });
 

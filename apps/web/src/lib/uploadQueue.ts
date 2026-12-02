@@ -135,7 +135,7 @@ export function createUploadQueue({ uploader, hooks, progressInterval = PROGRESS
           }
           patch(key, { status: "duplicate", progress: 1, bookId: result.bookId, message });
         } else {
-          hooks.failed?.(result.error, file.name);
+          if (result.error !== "duplicate") hooks.failed?.(result.error, file.name);
           const quota = hooks.quotaBytes();
           const max = hooks.maxUploadBytes?.();
           patch(key, {
@@ -165,17 +165,25 @@ export function createUploadQueue({ uploader, hooks, progressInterval = PROGRESS
     add(files: FileList | (File | UploadEntry)[], folderId: string | null = null) {
       const entries = Array.from(files as ArrayLike<File | UploadEntry>);
       if (entries.length) hooks.picked?.(entries.length);
+      // Files refused here are reported once per reason and extension, so a folder of many doesn't flood the server.
+      const refused = new Set<string>();
+      const refuse = (reason: string, name: string) => {
+        const k = `${reason}${name.toLowerCase().slice(name.lastIndexOf("."))}`;
+        if (refused.has(k)) return;
+        refused.add(k);
+        hooks.failed?.(reason, name);
+      };
       const added: UploadItem[] = entries.map((entry, i) => {
         const { file, meta, tags } = entry instanceof File ? { file: entry, meta: undefined, tags: undefined } : entry;
         const key = `${file.name}-${file.size}-${Date.now()}-${i}`;
         const ext = file.name.toLowerCase().slice(file.name.lastIndexOf("."));
         if (!SUPPORTED_EXTENSIONS.includes(ext)) {
-          hooks.failed?.("unsupported_type", file.name);
+          refuse("unsupported_type", file.name);
           return { key, name: file.name, size: file.size, status: "error", progress: 0, message: "Unsupported file type", folderId };
         }
         const max = hooks.maxUploadBytes?.();
         if (max && file.size >= max) {
-          hooks.failed?.("too_large", file.name);
+          refuse("too_large", file.name);
           return { key, name: file.name, size: file.size, status: "error", progress: 0, message: tooLarge(max), folderId };
         }
         jobs.push({ key, file, folderId, meta, tags });

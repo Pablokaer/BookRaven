@@ -19,7 +19,7 @@ export async function trackRoutes(app: FastifyInstance) {
             platform: { enum: [...PLATFORMS] },
             props: obj({
               reason: { type: "string", maxLength: 40, pattern: "^[a-z0-9_]+$" },
-              ext: { type: "string", maxLength: 10, pattern: "^\.?[a-z0-9]*$" },
+              ext: { type: "string", maxLength: 10, pattern: String.raw`^\.?[a-z0-9]*$` },
               count: { type: "integer", minimum: 0, maximum: 10000 },
             }),
           },
