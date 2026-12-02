@@ -36,6 +36,7 @@ import { opdsRoutes } from "./routes/opds.js";
 import { requestRoutes } from "./routes/requests.js";
 import { collectionShareRoutes } from "./routes/collectionShares.js";
 import { shareRoutes } from "./routes/shares.js";
+import { trackRoutes } from "./routes/track.js";
 
 /** The Fastify app with every route registered (no listening, no migrations): used by index.ts and the tests. */
 export async function buildServer() {
@@ -114,6 +115,7 @@ export async function buildServer() {
   await app.register(publicRoutes);
   await app.register(classicsRoutes);
   await app.register(meRoutes);
+  await app.register(trackRoutes);
   await app.register(billingRoutes);
   await app.register(adminRoutes);
   await app.register(campaignAdminRoutes);

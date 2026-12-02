@@ -22,6 +22,16 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02-activation",
+    date: "2026-12-02",
+    admin: true,
+    title: "See where new readers get stuck",
+    items: [
+      "Admin → Activation shows, for each week's new accounts, how many came back, opened the file picker, picked a file, uploaded a book, opened one and read for 10 minutes, on the web or in the Android app.",
+      "It also lists why uploads failed in the last 30 days, and the new accounts that tried to upload and still have no book, with the last thing they did.",
+    ],
+  },
+  {
     id: "2026-11-24-multiple-accounts",
     date: "2026-11-24",
     admin: true,

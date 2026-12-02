@@ -13,6 +13,7 @@ import { unpublishFile } from "../lib/publicCatalog.js";
 import { deleteAccount, deleteBooks } from "../lib/accounts.js";
 import { subscriptionBytes } from "../lib/billing.js";
 import { AUTOMATIONS, type AutomationId } from "../lib/automations.js";
+import { activationReport, PLATFORMS, type PlatformFilter } from "../lib/userEvents.js";
 
 export async function requireAdmin(request: FastifyRequest, reply: FastifyReply) {
   if (!isAdmin(request.user)) return reply.code(403).send({ error: "forbidden" });
@@ -137,6 +138,18 @@ export async function adminRoutes(app: FastifyInstance) {
     const r = rows[0]!;
     return Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()), Number(v)]));
   });
+
+  /**
+   * Admin → Activation: where new accounts stop between signing up and their first book (weekly
+   * sign-up cohorts, the last 30 days by platform, why uploads failed, accounts stuck uploading).
+   * `weeks` (1-52, default 12), `platform` ("all", "web", "android": the first platform an account
+   * reported events from).
+   */
+  app.get<{ Querystring: { weeks?: number; platform?: PlatformFilter } }>(
+    "/api/admin/activation",
+    { schema: { querystring: obj({ weeks: { type: "integer", minimum: 1, maximum: 52 }, platform: { enum: ["all", ...PLATFORMS] } }) } },
+    async (request) => activationReport(request.query.weeks ?? 12, request.query.platform ?? "all"),
+  );
 
   /**
    * The accounts, newest first (at most 500). Filters: `q` (name or email), `minBooks`/`maxBooks`,

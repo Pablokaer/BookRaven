@@ -11,6 +11,7 @@ import { forgetPublicBooks, getMe } from "./publicLibrary";
 import { onPositionChange } from "./progress";
 import { STORAGE_FULL } from "./rangeFile";
 import { matchesText } from "./search";
+import { extensionOf, track } from "./track";
 import { createUploadQueue, isActiveUpload, type UploadEntry, type UploadItem } from "./uploadQueue";
 import { useLatest } from "./useLatest";
 
@@ -96,6 +97,8 @@ function connect(userId: { current: string }) {
     listBooks()
       .then(({ books, offline }) => {
         library.dispatch({ type: "books.loaded", books });
+        // Admin → Activation: a reader with nothing yet (the server keeps one a day).
+        if (!offline && books.length === 0) track("library_empty_seen");
         if (offline) return;
         refreshedAt = Date.now();
         // Books deleted on another device meanwhile: what this device kept of them goes too. Only
@@ -149,6 +152,9 @@ function connect(userId: { current: string }) {
       settled: refreshMe,
       quotaBytes: () => library.get().me?.quotaBytes,
       maxUploadBytes: () => maxUploadBytes,
+      // Admin → Activation: where new readers stop before their first book.
+      picked: (count) => track("upload_picked", { count }),
+      failed: (reason, name) => track("upload_failed", { reason, ext: extensionOf(name) }),
     },
   });
 
@@ -239,6 +245,15 @@ export function LibraryProvider({ children, userId }: { children: ReactNode; use
 
   useEffect(start, [start]);
 
+  // The file picker closed without a file (Admin → Activation). Browsers without the event say nothing.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const cancelled = () => track("upload_cancelled");
+    input.addEventListener("cancel", cancelled);
+    return () => input.removeEventListener("cancel", cancelled);
+  }, []);
+
   // Closing or reloading the page would cancel the uploads still going: ask first.
   const hasActiveUploads = uploads.some(isActiveUpload);
   useEffect(() => {
@@ -260,6 +275,7 @@ export function LibraryProvider({ children, userId }: { children: ReactNode; use
       markActivityRead: () => setReadAt(Date.now()),
       setQuery,
       pickFiles: (folderId) => {
+        track("upload_opened");
         pickFolderRef.current = folderId ?? null;
         inputRef.current?.click();
       },
